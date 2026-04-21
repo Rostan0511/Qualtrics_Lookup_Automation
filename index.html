@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compact Search Automation</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0e1117;
+            --card-bg: #1a1c24;
+            --input-bg: #262730;
+            --border-color: #333;
+            --accent-blue: #004fb1;
+            --success-green: #143322;
+            --text-green: #4ade80;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: white;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container { width: 100%; max-width: 900px; }
+
+        h1 { font-size: 24px; margin-bottom: 25px; display: flex; align-items: center; gap: 10px; }
+
+        /* Upload Section */
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .drop-zone {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 8px;
+            text-align: left;
+        }
+
+        .drop-zone label { display: block; font-size: 13px; margin-bottom: 8px; color: #aaa; }
+        .drop-zone p { font-size: 11px; color: #666; margin: 8px 0 0 0; }
+
+        /* Controls */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .input-group { display: flex; flex-direction: column; gap: 5px; }
+        .input-group label { font-size: 13px; color: #aaa; }
+
+        input, select {
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            color: white;
+            border-radius: 4px;
+            outline: none;
+        }
+
+        #search-btn {
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-bottom: 25px;
+        }
+
+        #search-btn:hover { background: #222; }
+
+        /* Results Area */
+        .hidden { display: none; }
+
+        .status-banner {
+            background: var(--success-green);
+            color: var(--text-green);
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        #copy-btn {
+            background: white;
+            color: black;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        /* COMPACT TABLE STYLES FOR EMAIL */
+        .table-container { overflow-x: auto; }
+        
+        #results-table {
+            width: auto; /* Shrinks to content */
+            min-width: 400px;
+            border-collapse: collapse;
+            font-size: 12px; /* Smaller font for email */
+            font-family: Arial, sans-serif;
+            color: #333;
+        }
+
+        #results-table th {
+            background-color: var(--accent-blue);
+            color: white;
+            padding: 6px 12px;
+            text-align: left;
+            border: 1px solid #003a82;
+        }
+
+        #results-table td {
+            background-color: white;
+            padding: 6px 12px;
+            border: 1px solid #ddd;
+        }
+
+        #results-table tr:nth-child(even) td {
+            background-color: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📄 Compact Search Automation</h1>
+    
+    <div class="upload-grid">
+        <div class="drop-zone">
+            <label>Upload 'Completed' File</label>
+            <input type="file" id="file-completed" accept=".xlsx, .xls, .csv">
+            <p>XLSX, XLS, CSV supported</p>
+        </div>
+        <div class="drop-zone">
+            <label>Upload 'In-Progress' File</label>
+            <input type="file" id="file-inprogress" accept=".xlsx, .xls, .csv">
+            <p>XLSX, XLS, CSV supported</p>
+        </div>
+    </div>
+
+    <div class="controls-grid">
+        <div class="input-group">
+            <label>Select ID Column</label>
+            <select id="id-column"><option>Upload file...</option></select>
+        </div>
+        <div class="input-group">
+            <label>Enter rid:</label>
+            <input type="text" id="search-rid" placeholder="Paste ID...">
+        </div>
+        <div class="input-group">
+            <label>Column to Check</label>
+            <select id="status-column"><option>Upload file...</option></select>
+        </div>
+    </div>
+
+    <button id="search-btn">Search Both Files</button>
+
+    <div id="results-area" class="hidden">
+        <div class="status-banner">Found <span id="count">0</span> result(s)!</div>
+        <button id="copy-btn">📋 Copy Table for Email</button>
+        <div class="table-container">
+            <table id="results-table">
+                <thead></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let dataStore = { completed: [], inProgress: [] };
+
+    // Function to extract headers and populate dropdowns
+    function updateDropdowns(json) {
+        if (json.length === 0) return;
+        const columns = Object.keys(json[0]);
+        const idSelect = document.getElementById('id-column');
+        const statusSelect = document.getElementById('status-column');
+
+        idSelect.innerHTML = '';
+        statusSelect.innerHTML = '';
+
+        columns.forEach(col => {
+            idSelect.add(new Option(col, col));
+            statusSelect.add(new Option(col, col));
+        });
+
+        // Smart defaults
+        if (columns.includes('rid')) idSelect.value = 'rid';
+        const foundStatus = columns.find(c => c.toLowerCase().includes('status'));
+        if (foundStatus) statusSelect.value = foundStatus;
+    }
+
+    async function handleFile(file, storeKey) {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet);
+        dataStore[storeKey] = json;
+        updateDropdowns(json);
+    }
+
+    document.getElementById('file-completed').addEventListener('change', (e) => handleFile(e.target.files[0], 'completed'));
+    document.getElementById('file-inprogress').addEventListener('change', (e) => handleFile(e.target.files[0], 'inProgress'));
+
+    document.getElementById('search-btn').addEventListener('click', () => {
+        const rid = document.getElementById('search-rid').value.trim();
+        const idCol = document.getElementById('id-column').value;
+        const statCol = document.getElementById('status-column').value;
+        const tbody = document.querySelector('#results-table tbody');
+        const thead = document.querySelector('#results-table thead');
+
+        if (!rid) return alert("Please enter an ID to search.");
+
+        // Clear and Build Header
+        thead.innerHTML = `<tr><th>${idCol}</th><th>${statCol}</th><th>File_Source</th></tr>`;
+        tbody.innerHTML = '';
+        
+        let found = [];
+        
+        // Search Logic
+        const findInComp = dataStore.completed.find(row => String(row[idCol] || '') === rid);
+        if (findInComp) found.push({ id: findInComp[idCol], stat: findInComp[statCol], src: 'Completed' });
+
+        const findInProg = dataStore.inProgress.find(row => String(row[idCol] || '') === rid);
+        if (findInProg) found.push({ id: findInProg[idCol], stat: findInProg[statCol], src: 'In-Progress' });
+
+        if (found.length > 0) {
+            document.getElementById('results-area').classList.remove('hidden');
+            document.getElementById('count').innerText = found.length;
+            found.forEach(res => {
+                tbody.innerHTML += `<tr><td>${res.id}</td><td>${res.stat || '—'}</td><td>${res.src}</td></tr>`;
+            });
+        } else {
+            alert("No results found.");
+            document.getElementById('results-area').classList.add('hidden');
+        }
+    });
+
+    document.getElementById('copy-btn').addEventListener('click', () => {
+        const table = document.getElementById('results-table');
+        const range = document.createRange();
+        range.selectNode(table);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        try {
+            document.execCommand('copy');
+            alert('Table copied! You can now paste it into your email.');
+        } catch (err) {
+            alert('Could not copy table.');
+        }
+        window.getSelection().removeAllRanges();
+    });
+</script>
+
+</body>
+</html>
