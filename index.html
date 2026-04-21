@@ -162,8 +162,8 @@
             <select id="id-column"><option>Upload file...</option></select>
         </div>
         <div class="input-group">
-            <label>Enter rid:</label>
-            <input type="text" id="search-rid" placeholder="Paste ID...">
+            <label id="dynamic-label">Enter ID:</label>
+            <input type="text" id="search-rid" placeholder="Select a column first...">
         </div>
         <div class="input-group">
             <label>Column to Check</label>
@@ -187,6 +187,18 @@
 
 <script>
     let dataStore = { completed: [], inProgress: [] };
+
+    // Function to update the dynamic label and placeholder
+    function refreshLabel() {
+        const idSelect = document.getElementById('id-column');
+        const label = document.getElementById('dynamic-label');
+        const input = document.getElementById('search-rid');
+        
+        if (idSelect.value) {
+            label.textContent = `Enter ${idSelect.value}:`;
+            input.placeholder = `Paste ${idSelect.value}...`;
+        }
+    }
 
     // Function to extract headers and populate dropdowns
     function updateDropdowns(json) {
