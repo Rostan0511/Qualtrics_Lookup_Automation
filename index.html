@@ -3,7 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Compact Search Automation</title>
+    <title>Compact | Search Automation</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,
+    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
+        <defs>
+            <linearGradient id='g' x1='0%' y1='0%' x2='100%' y2='100%'>
+                <stop offset='0%' style='stop-color:%234ade80; stop-opacity:1' />
+                <stop offset='100%' style='stop-color:%230ea5e9; stop-opacity:1' />
+            </linearGradient>
+        </defs>
+        <circle cx='50' cy='50' r='45' fill='url(%23g)' />
+        <path d='M35 35 L65 65 M65 35 L35 65' stroke='white' stroke-width='12' stroke-linecap='round'/>
+        <circle cx='50' cy='50' r='15' fill='white' />
+    </svg>">
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <style>
         :root {
@@ -261,9 +273,16 @@
             found.forEach(res => {
                 tbody.innerHTML += `<tr><td>${res.id}</td><td>${res.stat || '—'}</td><td>${res.src}</td></tr>`;
             });
+            
         } else {
             alert("No results found.");
             document.getElementById('results-area').classList.add('hidden');
+        }
+        // Update Browser Tab Title with result count
+        if (found.length > 0) {
+            document.title = `(${found.length}) Compact | Search Automation`;
+        } else {
+            document.title = `Compact | Search Automation`;
         }
     });
 
